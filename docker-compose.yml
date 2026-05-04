@@ -1,0 +1,55 @@
+services:
+  mysql:
+    image: mysql:5.7
+    container_name: mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root_password
+      MYSQL_DATABASE: wordpress_db
+      MYSQL_USER: wp_user
+      MYSQL_PASSWORD: wp_password
+    volumes:
+      - ./mysql:/var/lib/mysql
+
+  wordpress1: &wp_shared
+    image: wordpress:5.4.2-php7.2-apache
+    depends_on:
+      - mysql
+    environment:
+      WORDPRESS_DB_HOST: mysql
+      WORDPRESS_DB_USER: wp_user
+      WORDPRESS_DB_PASSWORD: wp_password
+      WORDPRESS_DB_NAME: wordpress_db
+    volumes:
+      - ./wordpress:/var/www/html
+
+  wordpress2:
+    <<: *wp_shared
+
+  wordpress3:
+    <<: *wp_shared
+
+  nginx:
+    image: nginx:1.19.0
+    container_name: nginx
+    ports:
+      - "80:80"
+    depends_on:
+      - wordpress1
+      - wordpress2
+      - wordpress3
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./wordpress:/usr/share/nginx/html:ro
+
+  locust:
+   image: grubykarol/locust
+   container_name: locust
+   environment:
+    ATTACKED_HOST: http://nginx:80
+    LOCUST_FILE: script.py
+   ports:
+      - "8089:8089"
+   depends_on:
+      - nginx
+   volumes:
+      - ./locust:/locust
